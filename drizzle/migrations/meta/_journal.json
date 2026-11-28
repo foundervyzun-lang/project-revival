@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795874896181,
+      "tag": "0000_vyzun_core_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795875000341,
+      "tag": "0001_vyzun_creator_economy",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795875050238,
+      "tag": "0002_vyzun_safety_privacy_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795875111834,
+      "tag": "0003_vyzun_live_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795875155811,
+      "tag": "0004_vyzun_store_safety_rate_caps",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795875175534,
+      "tag": "0005_notifications_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795875189985,
+      "tag": "0006_reel_fire_and_share_counts",
+      "breakpoints": true
+    }
+  ]
+}

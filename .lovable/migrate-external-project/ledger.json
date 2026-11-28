@@ -1,0 +1,14 @@
+[
+{"capability":"code","source":"project-launchpad-main.zip","outcome":"migrate","status":"done","next_action":null},
+{"capability":"schema","source":"drizzle/migrations 0000-0006","outcome":"migrate","status":"done","next_action":null},
+{"capability":"records","source":"none attached","outcome":"migrate","status":"pending","next_action":"user exports tables as CSV/JSON"},
+{"capability":"auth identities","source":"none attached","outcome":"migrate","status":"pending","next_action":"user exports users (id, email)"},
+{"capability":"authorization","source":"user_roles + RLS","outcome":"migrate","status":"done","next_action":null},
+{"capability":"storage buckets","source":"avatars, reel-media","outcome":"migrate","status":"done","next_action":null},
+{"capability":"uploaded file bytes","source":"old storage","outcome":"migrate","status":"pending","next_action":"user provides files"},
+{"capability":"realtime","source":"chat_messages, campus_pins, notifications","outcome":"migrate","status":"done","next_action":null},
+{"capability":"AI gateway","source":"/api/public/vyzun-ai, server fns","outcome":"preserve","status":"unverified","next_action":"live check"},
+{"capability":"email/google sign-in","source":"Onboarding","outcome":"migrate","status":"configured","next_action":null},
+{"capability":"phone sign-in","source":"Onboarding","outcome":"migrate","status":"blocked","next_action":"SMS provider setup"},
+{"capability":"cutover","source":"old project","outcome":"pending","status":"pending","next_action":"publish"}
+]

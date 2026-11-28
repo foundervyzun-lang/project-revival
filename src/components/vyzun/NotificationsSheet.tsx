@@ -1,0 +1,62 @@
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { supabase } from "@/integrations/supabase/client";
+
+type Note = { id: string; title: string; body: string | null; is_read: boolean; created_at: string };
+export const notificationsKey = (uid?: string) => ["notifications", uid] as const;
+
+/** My notifications, kept fresh by one live subscription filtered to my own rows. */
+export function useNotifications(uid?: string) {
+  const cache = useQueryClient();
+  const query = useQuery({
+    queryKey: notificationsKey(uid), enabled: !!uid, staleTime: 60_000,
+    queryFn: async (): Promise<Note[]> => {
+      const { data, error } = await supabase.from("notifications").select("id,title,body,is_read,created_at").order("created_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  useEffect(() => {
+    if (!uid) return;
+    const ch = supabase.channel(`notifications-${uid}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, payload => {
+        const row = payload.new as Note;
+        cache.setQueryData<Note[]>(notificationsKey(uid), prev => (prev?.some(n => n.id === row.id) ? prev : [row, ...(prev ?? [])]));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [uid, cache]);
+  return query;
+}
+
+export function NotificationsSheet({ open, onClose, uid, onSignIn }: { open: boolean; onClose: () => void; uid?: string | undefined; onSignIn: () => void }) {
+  const cache = useQueryClient();
+  const notes = useNotifications(uid);
+  useEffect(() => {
+    if (!open || !uid || !notes.data?.some(n => !n.is_read)) return;
+    cache.setQueryData<Note[]>(notificationsKey(uid), prev => prev?.map(n => ({ ...n, is_read: true })));
+    void supabase.from("notifications").update({ is_read: true }).eq("user_id", uid).eq("is_read", false);
+  }, [open, uid, notes.data, cache]);
+  return (
+    <Sheet open={open} onOpenChange={o => { if (!o) onClose(); }}>
+      <SheetContent side="right" className="w-full max-w-sm">
+        <SheetHeader className="text-left"><SheetTitle>Notifications</SheetTitle><SheetDescription>New activity shows up here instantly.</SheetDescription></SheetHeader>
+        <div className="mt-4 space-y-2 overflow-y-auto">
+          {!uid && <button onClick={onSignIn} className="bg-gradient-brand w-full rounded-full py-2.5 text-sm font-semibold text-primary-foreground">Sign in to see notifications</button>}
+          {uid && notes.isLoading && <div className="h-14 animate-pulse rounded-xl bg-muted" />}
+          {uid && notes.isError && <p className="text-sm text-destructive">Notifications couldn't load.</p>}
+          {uid && notes.isSuccess && notes.data.length === 0 && <div className="flex flex-col items-center gap-2 py-10 text-muted-foreground"><Bell className="h-8 w-8" /><p className="text-sm">You're all caught up.</p></div>}
+          {notes.data?.map(n => (
+            <div key={n.id} className="rounded-xl border border-glass-border p-3">
+              <p className="text-sm font-semibold">{n.title}</p>
+              {n.body && <p className="text-xs text-muted-foreground">{n.body}</p>}
+              <p className="mt-1 text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleString()}</p>
+            </div>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
