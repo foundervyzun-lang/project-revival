@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 type Note = { id: string; title: string; body: string | null; is_read: boolean; created_at: string };
 export const notificationsKey = (uid?: string) => ["notifications", uid] as const;
 
 /** My notifications, kept fresh by one live subscription filtered to my own rows. */
-export function useNotifications(uid?: string) {
+export function useNotifications(uid?: string, live = false) {
   const cache = useQueryClient();
   const query = useQuery({
     queryKey: notificationsKey(uid), enabled: !!uid, staleTime: 60_000,
@@ -19,16 +20,23 @@ export function useNotifications(uid?: string) {
     },
   });
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !live) return;
     const ch = supabase.channel(`notifications-${uid}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, payload => {
         const row = payload.new as Note;
         cache.setQueryData<Note[]>(notificationsKey(uid), prev => (prev?.some(n => n.id === row.id) ? prev : [row, ...(prev ?? [])]));
+        toast(row.title, row.body ? { description: row.body } : undefined);
       })
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
-  }, [uid, cache]);
+  }, [uid, live, cache]);
   return query;
+}
+
+/** One app-wide live subscription: new Vibers, messages, Reel likes/comments and Secret drops arrive instantly. */
+export function LiveNotifications({ uid }: { uid?: string | undefined }) {
+  useNotifications(uid, true);
+  return null;
 }
 
 export function NotificationsSheet({ open, onClose, uid, onSignIn }: { open: boolean; onClose: () => void; uid?: string | undefined; onSignIn: () => void }) {

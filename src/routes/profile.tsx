@@ -32,6 +32,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SafetyMenu } from "@/components/vyzun/SafetyMenu";
 import { useMyBlocks } from "@/lib/safety-actions";
+import { BackButton } from "@/components/vyzun/BackButton";
+import { VibeListSheet, type VibeKind } from "@/components/vyzun/VibeListSheet";
 
 export const Route = createFileRoute("/profile")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -85,24 +87,22 @@ function ProfilePage() {
   const blocks = useMyBlocks(session?.user.id);
   const isBlocked = !isSelf && !!viewed?.id && !!blocks.data?.has(viewed.id);
   const reels = useCreatorReels(viewed?.id, isSelf && !!session);
+  const [vibeList, setVibeList] = useState<VibeKind | null>(null);
+  const cardsOwner = isSelf ? session?.user.id : viewed?.id;
   const cloudCards = useQuery({
-    queryKey: ["my-aura-cards", session?.user.id], enabled: isSelf && !!session, staleTime: 60_000,
+    queryKey: ["aura-cards", cardsOwner], enabled: !!cardsOwner, staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("aura_cards").select("id,headline,rarity,score,percentile").eq("user_id", session?.user.id ?? "").order("created_at", { ascending: false }).limit(30);
+      const { data, error } = await supabase.from("aura_cards").select("id,headline,rarity,score,percentile").eq("user_id", cardsOwner ?? "").order("created_at", { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },
   });
-  const auraCards = isSelf && cloudCards.data?.length ? cloudCards.data : state.auraCards;
+  const auraCards = !isSelf ? (cloudCards.data ?? []) : cloudCards.data?.length ? cloudCards.data : state.auraCards;
 
   return (
-    <div className="pb-28">
+    <div className={cn("pb-28", !isSelf && "vz-fullscreen pb-10")}>
       <header className="mx-auto max-w-lg px-5 pt-6">
-        {!isSelf && (
-          <Link to="/profile" search={{ u: undefined }} className="text-xs text-muted-foreground tap active:tap-active">
-            ← Back to your profile
-          </Link>
-        )}
+        {!isSelf && <BackButton />}
         <div className="mt-2 flex items-center gap-4">
           <div className="relative">
             <span className="profile-squircle grid h-20 w-20 place-items-center overflow-hidden rounded-3xl border-2 border-cyan bg-gradient-vyzun text-2xl font-bold text-primary-foreground">{viewedAvatar ? <img src={viewedAvatar} alt={`@${viewedHandle}`} className="h-full w-full object-cover" /> : viewedHandle[0]?.toUpperCase()}</span>
@@ -120,14 +120,19 @@ function ProfilePage() {
 
         <div className="mt-5 grid grid-cols-3 gap-3 text-center">
           {[
-            { label: tr("profile.vibers"), value: viewed ? viewed.vibers_count : isSelf ? p.vibers : "—" },
-            { label: tr("profile.vibing"), value: viewed ? viewed.vibing_count : isSelf ? p.vibing : "—" },
-            { label: tr("profile.auraCards"), value: isSelf ? auraCards.length : "—" },
-          ].map((s) => (
-            <div key={s.label} className="glass-card py-3">
+            { key: "vibers" as const, label: tr("profile.vibers"), value: viewed ? viewed.vibers_count : isSelf ? p.vibers : "—" },
+            { key: "vibing" as const, label: tr("profile.vibing"), value: viewed ? viewed.vibing_count : isSelf ? p.vibing : "—" },
+            { key: null, label: tr("profile.auraCards"), value: isSelf || cloudCards.isSuccess ? auraCards.length : "—" },
+          ].map((s) => s.key ? (
+            <button key={s.label} type="button" disabled={!viewed} onClick={() => setVibeList(s.key)} aria-label={`${s.label}: ${s.value}`} className="glass-card py-3 active:scale-[0.97] disabled:opacity-80">
               <p className="font-display text-lg font-bold">{s.value}</p>
               <p className="text-xs text-muted-foreground">{s.label}</p>
-            </div>
+            </button>
+          ) : (
+            <button key={s.label} type="button" onClick={() => setTab("aura")} className="glass-card py-3 active:scale-[0.97]">
+              <p className="font-display text-lg font-bold">{s.value}</p>
+              <p className="text-xs text-muted-foreground">{s.label}</p>
+            </button>
           ))}
         </div>
 
@@ -192,7 +197,7 @@ function ProfilePage() {
       </header>
 
       <main className="mx-auto mt-6 max-w-lg px-5">
-        <section className="mb-5 border-y border-glass-border py-3">
+        {isSelf && <section className="mb-5 border-y border-glass-border py-3">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Crown className="h-5 w-5 text-gold" />{tr("profile.trophies")}</h2>
           <div className="mt-3 grid grid-cols-3 gap-2.5" role="list" aria-label="Trophy badges">
             {[{ name: "Virtual Crown", price: "$49", icon: Crown }, { name: "Private Jet", price: "$199", icon: Plane }, { name: "Diamond Aura", price: "$499", icon: Gem }].map(({ name, price, icon: Icon }) => (
@@ -209,7 +214,7 @@ function ProfilePage() {
               </button>
             ))}
           </div>
-        </section>
+        </section>}
         <div className="flex gap-2">
           {(["posts", "reels", "aura"] as const).map((t) => (
             <Button variant="outline"
@@ -247,7 +252,7 @@ function ProfilePage() {
         {tab === "aura" && (
           <div className="mt-4 space-y-2">
             {auraCards.length === 0 && (
-              <div className="flex flex-col items-center gap-3 py-8 text-center"><Sparkles className="h-8 w-8 text-magenta" /><p className="text-sm text-muted-foreground">{tr("profile.noAura")}</p><Button asChild className="bg-gradient-vyzun"><Link to="/">{tr("profile.scanNow")}</Link></Button></div>
+              <div className="flex flex-col items-center gap-3 py-8 text-center"><Sparkles className="h-8 w-8 text-magenta" /><p className="text-sm text-muted-foreground">{tr("profile.noAura")}</p>{isSelf && <Button asChild className="bg-gradient-vyzun"><Link to="/">{tr("profile.scanNow")}</Link></Button>}</div>
             )}
             {auraCards.map((c) => (
               <div key={c.id} className="glass-card flex items-center gap-3 p-4">
@@ -263,7 +268,7 @@ function ProfilePage() {
           </div>
         )}
 
-        {tab === "aura" && state.scans.length > 0 && (
+        {tab === "aura" && isSelf && state.scans.length > 0 && (
           <div className="mt-4 space-y-2">
             {state.scans.length === 0 && (
               <div className="flex flex-col items-center gap-3 py-8 text-center"><Camera className="h-8 w-8 text-cyan" /><p className="text-sm text-muted-foreground">{tr("profile.noScans")}</p><Button asChild className="bg-gradient-vyzun"><Link to="/">{tr("scan.start")}</Link></Button></div>
@@ -282,6 +287,7 @@ function ProfilePage() {
       </main>
 
       <ActionDialog title={qrOpen ? "Your VYZUN QR" : null} description="Share your anonymous inbox." onClose={() => setQrOpen(false)}>{qrLink && <><div className="mx-auto rounded-lg bg-primary-foreground p-4"><QRCodeSVG value={qrLink} size={200} /></div><p className="text-gradient-secret truncate text-sm font-bold">vyzun.app/ask/@{u ?? cloud?.username ?? state.profile.username}</p><Button onClick={async () => { try { await navigator.clipboard.writeText(qrLink); setQrNotice("Link copied"); } catch { setQrNotice("Copy is unavailable. You can select the link above."); } }}>{tr("profile.copyLink")}</Button>{qrNotice && <p role="status" className="text-xs text-cyan">{qrNotice}</p>}</>}</ActionDialog>
+      <VibeListSheet userId={viewed?.id} username={viewedHandle} kind={vibeList} myId={session?.user.id} onClose={() => setVibeList(null)} onKind={setVibeList} />
       <PrimeSheet open={sheet === "prime"} onClose={() => setSheet(null)} />
       <ReelStudio open={studioOpen} onClose={() => setStudioOpen(false)} />
       <PaidActionSheet action={paid} onClose={() => setPaid(null)} />

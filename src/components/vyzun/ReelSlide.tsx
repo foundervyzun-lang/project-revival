@@ -55,6 +55,8 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
   const [hearts, setHearts] = useState<{ id: number; x: number; y: number }[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [fire, setFire] = useState(false);
+  const [bloom, setBloom] = useState<Record<string, number>>({});
+  const pop = (k: string) => setBloom(b => ({ ...b, [k]: (b[k] ?? 0) + 1 }));
 
   // Report which Reel is on screen; the feed then keeps only it and the next one as real videos.
   const [inView, setInView] = useState(false);
@@ -131,27 +133,27 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
       <svg width="0" height="0" className="absolute" aria-hidden><defs><linearGradient id="vz-brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style={{ stopColor: "var(--vz-brand-purple)" }} /><stop offset="100%" style={{ stopColor: "var(--vz-brand-pink)" }} /></linearGradient></defs></svg>
       <aside className="absolute bottom-24 right-2 z-10 flex flex-col items-center gap-2" aria-label="Reel actions">
         <div className="flex flex-col items-center gap-0.5">
-          <button className="rv-pill" aria-label="Like" aria-pressed={liked} onClick={() => onLike()}><Heart /></button>
+          <button className={cn("rv-pill", bloom["like"] && "vz-pop")} aria-label="Like" aria-pressed={liked} key={`like-${bloom["like"] ?? 0}`} onClick={() => { pop("like"); onLike(); }}><Heart /></button>
           <span className="rv-pill-count">{likeCount}</span>
         </div>
         <div className="flex flex-col items-center gap-0.5">
-          <button className="rv-pill" aria-label="Vibe fire reaction" aria-pressed={fired} onClick={() => { if (!fired) { setFire(true); window.setTimeout(() => setFire(false), 800); } onFire(); }}><Flame /></button>
+          <button className={cn("rv-pill", bloom["fire"] && "vz-pop")} aria-label="Vibe fire reaction" aria-pressed={fired} key={`fire-${bloom["fire"] ?? 0}`} onClick={() => { pop("fire"); if (!fired) { setFire(true); window.setTimeout(() => setFire(false), 800); } onFire(); }}><Flame /></button>
           <span className="rv-pill-count">{fireCount}</span>
         </div>
         <div className="flex flex-col items-center gap-0.5">
-          <button className="rv-pill" aria-label="Comments" onClick={onComments}><MessageCircle /></button>
+          <button className={cn("rv-pill", bloom["comments"] && "vz-pop")} aria-label="Comments" key={`comments-${bloom["comments"] ?? 0}`} onClick={() => { pop("comments"); onComments(); }}><MessageCircle /></button>
           <span className="rv-pill-count">{commentCount}</span>
         </div>
         <div className="flex flex-col items-center gap-0.5">
-          <button className="rv-pill" aria-label="Share" onClick={onShare}><Send /></button>
+          <button className={cn("rv-pill", bloom["share"] && "vz-pop")} aria-label="Share" key={`share-${bloom["share"] ?? 0}`} onClick={() => { pop("share"); onShare(); }}><Send /></button>
           <span className="rv-pill-count">{shareCount}</span>
         </div>
-        {!isOwn && <button className="rv-pill" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>}
+        {!isOwn && <button className={cn("rv-pill", bloom["battle"] && "vz-pop")} aria-label="Aura Battle" key={`battle-${bloom["battle"] ?? 0}`} onClick={() => { pop("battle"); onBattle(); }}><Swords /></button>}
       </aside>
 
       <div className="absolute inset-x-0 bottom-24 z-10 space-y-2 pl-4 pr-16">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="rv-avatar h-11 w-11 shrink-0"><span className="rv-avatar-inner">{reel.creator?.avatar_url ? <img src={reel.creator.avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-6" />}</span></span>
+          <Link to="/profile" search={{ u: reel.creator?.username }} aria-label={`Open @${reel.creator?.username ?? "creator"}'s profile`} className="rv-avatar h-11 w-11 shrink-0 active:scale-95"><span className="rv-avatar-inner">{reel.creator?.avatar_url ? <img src={reel.creator.avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-6" />}</span></Link>
           <Link to="/profile" search={{ u: reel.creator?.username }} className="rv-text flex min-w-0 items-center gap-1 text-sm font-bold">
             <span className="truncate">@{reel.creator?.username ?? "creator"}</span>
             {reel.creator?.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-cyan" />}

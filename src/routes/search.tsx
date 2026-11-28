@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Hash, Play, Search } from "lucide-react";
+import { Clock, Hash, Play, Search, X } from "lucide-react";
 import { BackButton } from "@/components/vyzun/BackButton";
 import { ChatAvatar } from "@/components/vyzun/ChatAvatar";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounced } from "@/hooks/use-debounced";
+import { addSearch, readSearches, writeSearches } from "@/lib/search-history";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [
@@ -44,6 +45,13 @@ function useTrending() {
 function SearchPage() {
   const [q, setQ] = useState("");
   const term = clean(useDebounced(q, 180));
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { setRecent(readSearches(window.localStorage)); }, []);
+  const remember = (value: string) => setRecent(prev => { const next = addSearch(prev, value); writeSearches(window.localStorage, next); return next; });
+  const forget = (value: string) => setRecent(prev => { const next = prev.filter(x => x !== value); writeSearches(window.localStorage, next); return next; });
+  // A search the user pauses on is saved, so typing something new never wipes the history.
+  const typed = q.trim();
+  useEffect(() => { if (!typed) return; const t = window.setTimeout(() => remember(typed), 1200); return () => window.clearTimeout(t); }, [typed]);
   const trending = useTrending();
   const results = useQuery({
     queryKey: ["global-search", term], enabled: term.length >= 1, staleTime: 30_000, placeholderData: keepPreviousData,
@@ -65,23 +73,23 @@ function SearchPage() {
         <BackButton />
         <label className="flex flex-1 items-center gap-2 rounded-full border border-glass-border px-4 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, Reels, #tags" aria-label="Search" maxLength={40} className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          <input autoFocus enterKeyHint="search" onKeyDown={e => { if (e.key === "Enter") remember(q); }} value={q} onChange={e => setQ(e.target.value)} placeholder="Search people, Reels, #tags" aria-label="Search" maxLength={40} className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
         </label>
       </header>
 
       {term ? (
         <div className="space-y-2" aria-live="polite">
           {results.isError && <p className="text-sm text-destructive">Search couldn't connect. Try again.</p>}
-          {!d && results.isFetching && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-muted" />)}
+          {!d && results.isFetching && Array.from({ length: 4 }).map((_, i) => <div key={i} className="vz-shimmer h-14 rounded-xl" />)}
           {d && !d.people.length && !d.reels.length && <p className="py-10 text-center text-sm text-muted-foreground">No results for “{term}”.</p>}
           {d?.people.map(p => (
-            <Link key={p.id} to="/profile" search={{ u: p.username }} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
+            <Link key={p.id} to="/profile" search={{ u: p.username }} onClick={() => remember(q)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
               <ChatAvatar username={p.username} avatarUrl={p.avatar_url} className="h-11 w-11" />
               <span className="min-w-0"><span className="block truncate text-sm font-semibold">@{p.username}</span><span className="block truncate text-xs text-muted-foreground">{p.display_name}</span></span>
             </Link>
           ))}
           {d?.reels.map(r => (
-            <Link key={r.id} to="/reels" search={{ reel: r.id }} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
+            <Link key={r.id} to="/reels" search={{ reel: r.id }} onClick={() => remember(q)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
               <span className="bg-gradient-brand grid h-11 w-11 place-items-center rounded-xl text-primary-foreground"><Play className="h-4 w-4" /></span>
               <span className="line-clamp-2 text-sm">{r.caption || r.hashtags.map(t => `#${t.replace(/^#/, "")}`).join(" ") || "Reel"}</span>
             </Link>
@@ -89,6 +97,8 @@ function SearchPage() {
         </div>
       ) : (
         <>
+          {recent.length > 0 && <section className="mb-4" aria-label="Recent searches"><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold">Recent Searches</h2><button className="text-xs text-muted-foreground" onClick={() => { setRecent([]); writeSearches(window.localStorage, []); }}>Clear all</button></div>
+            <ul>{recent.map(item => <li key={item} className="flex items-center gap-3 rounded-xl px-2 py-2 active:bg-muted"><Clock className="h-4 w-4 shrink-0 text-muted-foreground" /><button className="min-w-0 flex-1 truncate text-left text-sm" onClick={() => setQ(item)}>{item}</button><button aria-label={`Remove ${item}`} onClick={() => forget(item)} className="text-muted-foreground"><X className="h-4 w-4" /></button></li>)}</ul></section>}
           {!!trending.data?.tags.length && <section className="mb-4"><h2 className="mb-2 text-sm font-semibold">Trending tags</h2>
             <div className="flex flex-wrap gap-2">{trending.data.tags.map(t => <button key={t} onClick={() => setQ(`#${t}`)} className="flex items-center gap-1 rounded-full border border-glass-border px-3 py-1.5 text-xs"><Hash className="h-3 w-3" />{t}</button>)}</div></section>}
           <h2 className="mb-2 text-sm font-semibold">Trending Reels</h2>

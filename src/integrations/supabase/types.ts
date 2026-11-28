@@ -939,6 +939,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          actor_id: string | null
           body: string | null
           category: string
           created_at: string
@@ -949,6 +950,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          actor_id?: string | null
           body?: string | null
           category: string
           created_at?: string
@@ -959,6 +961,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          actor_id?: string | null
           body?: string | null
           category?: string
           created_at?: string
@@ -1835,6 +1838,16 @@ export type Database = {
         }[]
       }
       start_direct_chat: { Args: { _username: string }; Returns: string }
+      vibe_list: {
+        Args: { _kind: string; _user_id: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          id: string
+          is_verified: boolean
+          username: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

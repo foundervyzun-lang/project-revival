@@ -841,3 +841,21 @@ body:has(.studio-shell) nav[aria-label="Primary"], body:has(.vz-chat-thread) nav
 .vz-messages:has(.vz-chat-thread) .vz-messages-header { display: none; }
 .vz-messages:has(.vz-chat-thread) { padding-bottom: 0; }
 .vz-chat-thread .vz-sticky-head { position: sticky; top: 0; z-index: 20; background: var(--background); padding-block: .5rem; }
+
+/* ===== Performance pass: no live blur behind scrolling content; solid frosted tints instead ===== */
+.glass-card, .rv-audio, .rv-tabs, .studio-icon, .studio-pill, .studio-panel, .secret-link-copy, .aura-glass { backdrop-filter: none; }
+.glass-card { background-color: color-mix(in oklab, var(--background) 82%, var(--vz-brand-purple) 6%); }
+.rv-audio, .rv-tabs { background: oklch(0.12 0.03 300 / 62%); }
+.nav-glass { backdrop-filter: none; background: color-mix(in oklab, var(--background) 92%, var(--vz-brand-purple) 6%); }
+.rv-stage main > section { contain: layout paint; }
+/* Shimmer skeletons */
+.vz-shimmer { display: block; background: linear-gradient(100deg, var(--muted) 30%, color-mix(in oklab, var(--muted) 60%, var(--vz-brand-purple) 25%) 50%, var(--muted) 70%); background-size: 200% 100%; animation: vz-shimmer 1.1s linear infinite; }
+@keyframes vz-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .vz-shimmer { animation: none; } }
+/* Chat: compact aura/unmask capsule, action menu, fixed composer */
+.vz-mini-capsule { background: color-mix(in oklab, var(--background) 78%, var(--vz-brand-purple) 12%); border: 1px solid color-mix(in oklab, var(--vz-brand-pink) 35%, transparent); }
+.vz-msg-menu { background: color-mix(in oklab, var(--background) 86%, var(--vz-brand-purple) 12%); border: 1px solid color-mix(in oklab, var(--vz-brand-pink) 40%, transparent); box-shadow: var(--glow-brand); animation: vz-tray-in 140ms ease-out; }
+.vz-chat-thread { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.vz-chat-thread .vz-composer-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin-inline: auto; max-width: 32rem; padding-inline: 1.25rem; }
+.vz-msg-bubble { -webkit-touch-callout: none; user-select: none; }
+.vz-msg-flash { animation: vz-bloom 260ms cubic-bezier(.34,1.56,.64,1); }

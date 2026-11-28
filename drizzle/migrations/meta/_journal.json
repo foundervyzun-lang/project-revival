@@ -50,6 +50,13 @@
       "when": 1795875189985,
       "tag": "0006_reel_fire_and_share_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795875408973,
+      "tag": "0007_live_activity_notifications",
+      "breakpoints": true
     }
   ]
 }

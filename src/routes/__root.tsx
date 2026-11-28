@@ -19,6 +19,9 @@ import { Onboarding } from "@/components/vyzun/Onboarding";
 import { BottomNav } from "@/components/vyzun/BottomNav";
 import { isChunkLoadError, recoverChunkLoad } from "@/lib/chunk-recovery";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { LiveNotifications } from "@/components/vyzun/NotificationsSheet";
+import { useVyzunSession } from "@/hooks/use-vyzun-session";
 
 function NotFoundComponent() {
   return (
@@ -159,6 +162,7 @@ const PUBLIC_LEGAL_PATHS = ["/privacy", "/terms"];
 
 function VyzunShell({ children }: { children: ReactNode }) {
   const { state } = useVyzun();
+  const { session } = useVyzunSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isLegal = PUBLIC_LEGAL_PATHS.includes(pathname);
   const [splashDone, setSplashDone] = useState(false);
@@ -181,6 +185,8 @@ function VyzunShell({ children }: { children: ReactNode }) {
     <>
       {children}
       <BottomNav />
+      <LiveNotifications uid={session?.user.id} />
+      <Toaster position="top-center" />
     </>
   );
 }

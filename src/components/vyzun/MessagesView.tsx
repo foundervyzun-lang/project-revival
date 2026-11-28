@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BadgeCheck, Crown, MapPin, Phone, ScanFace, Search, Send, Video } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Copy, Crown, MapPin, Phone, Reply, ScanFace, Search, Send, Share2, Trash2, Video, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { ChatAvatar } from "@/components/vyzun/ChatAvatar";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ type Task = typeof TASKS[number]["key"];
 const ICEBREAKERS = GUIDE_STARTERS;
 
 type ChatRow = { id: string; kind: string; last_message_at: string | null };
-type ChatMsg = { id: string; body: string | null; sender_id: string; created_at: string; status?: "sending" | "failed" | undefined };
+type ChatMsg = { id: string; body: string | null; sender_id: string; created_at: string; reply_to?: string | null; status?: "sending" | "failed" | undefined };
 type PeopleMap = Record<string, { id: string; username: string; avatar_url: string | null }>;
 
 function ago(ts: string | null) {
@@ -67,6 +67,10 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
   const [search, setSearch] = useState("");
   const [battle, setBattle] = useState(false);
   const [paid, setPaid] = useState<PaidAction | null>(null);
+  const [menuFor, setMenuFor] = useState<ChatMsg | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMsg | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const lastCardTap = useRef<{ id: string; at: number } | null>(null);
   const threads = useQuery({
     queryKey: ["direct-chats", session?.user.id], enabled: !!session, retry: 1, staleTime: 15_000,
     queryFn: async () => {
@@ -100,7 +104,7 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
   const chatKey = (chatId: string | null) => ["direct-chat", session?.user.id, chatId] as const;
   const messages = useQuery({ queryKey: chatKey(active), enabled: !!session && !!active && active !== "ai", retry: 1, staleTime: Infinity,
     queryFn: async (): Promise<ChatMsg[]> => {
-      const { data, error } = await supabase.from("chat_messages").select("id,body,sender_id,created_at").eq("chat_id", active ?? "").is("deleted_at", null).order("created_at", { ascending: false }).limit(50);
+      const { data, error } = await supabase.from("chat_messages").select("id,body,sender_id,created_at,reply_to").eq("chat_id", active ?? "").is("deleted_at", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       return (data ?? []).reverse();
     },
@@ -130,9 +134,16 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
         cache.setQueryData<ChatMsg[]>(["direct-chat", uid, row.chat_id], (prev) => {
           if (!prev) return prev;
           if (prev.some(m => m.id === row.id)) return prev.map(m => (m.id === row.id ? { ...m, status: undefined } : m));
-          return [...prev, { id: row.id, body: row.body, sender_id: row.sender_id, created_at: row.created_at }];
+          return [...prev, { id: row.id, body: row.body, sender_id: row.sender_id, created_at: row.created_at, reply_to: row.reply_to ?? null }];
         });
         void cache.invalidateQueries({ queryKey: ["direct-chats", uid] });
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "chat_messages" }, (payload) => {
+        const gone = (payload.old as { id?: string }).id;
+        if (!gone) return;
+        for (const [key, list] of cache.getQueriesData<ChatMsg[]>({ queryKey: ["direct-chat", uid] })) {
+          if (list?.some(m => m.id === gone)) cache.setQueryData<ChatMsg[]>(key, list.filter(m => m.id !== gone));
+        }
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -153,9 +164,11 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
     if (!uid || !active || active === "ai") return false;
     const chatId = active;
     const id = crypto.randomUUID();
-    const optimistic: ChatMsg = { id, body: text, sender_id: uid, created_at: new Date().toISOString(), status: "sending" };
+    const reply = replyTo?.id ?? null;
+    setReplyTo(null);
+    const optimistic: ChatMsg = { id, body: text, sender_id: uid, created_at: new Date().toISOString(), reply_to: reply, status: "sending" };
     cache.setQueryData<ChatMsg[]>(chatKey(chatId), prev => [...(prev ?? []), optimistic]);
-    const { error } = await supabase.from("chat_messages").insert({ id, chat_id: chatId, sender_id: uid, body: text });
+    const { error } = await supabase.from("chat_messages").insert({ id, chat_id: chatId, sender_id: uid, body: text, reply_to: reply });
     cache.setQueryData<ChatMsg[]>(chatKey(chatId), prev => (prev ?? []).map(m => (m.id === id ? { ...m, status: error ? "failed" : undefined } : m)));
     setNotice(error ? (safetyErrorMessage(error) ?? "Message not sent. Check your connection and tap retry.") : null);
     if (!error) void cache.invalidateQueries({ queryKey: ["direct-chats", uid] });
@@ -166,6 +179,46 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
     if (!active) return;
     cache.setQueryData<ChatMsg[]>(chatKey(active), prev => (prev ?? []).filter(m => m.id !== message.id));
     await sendChat(message.body ?? "");
+  }
+
+  /** Unsend my own message: disappears instantly, restored if the server refuses. */
+  async function unsend(message: ChatMsg) {
+    if (!active) return;
+    const chatId = active;
+    const before = cache.getQueryData<ChatMsg[]>(chatKey(chatId));
+    cache.setQueryData<ChatMsg[]>(chatKey(chatId), prev => (prev ?? []).filter(m => m.id !== message.id));
+    if (message.status === "failed") return;
+    const { error } = await supabase.from("chat_messages").delete().eq("id", message.id);
+    if (error) { cache.setQueryData(chatKey(chatId), before); setNotice("Couldn't unsend. Try again."); }
+  }
+  async function copyText(text: string) {
+    try { await navigator.clipboard.writeText(text); setNotice("Copied"); } catch { setNotice("Copy isn't available here."); }
+  }
+  async function shareText(text: string) {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e instanceof DOMException && e.name === "AbortError") return; } }
+    await copyText(text);
+  }
+  /** Removes the conversation from my list (others keep theirs); optionally unsends my messages first. */
+  async function deleteChat(chatId: string, clearMine: boolean) {
+    const uid = session?.user.id;
+    if (!uid) return;
+    setConfirmDelete(null);
+    const key = ["direct-chats", uid];
+    const before = cache.getQueryData<typeof threads.data>(key);
+    cache.setQueryData<typeof threads.data>(key, prev => prev ? { ...prev, chats: prev.chats.filter(c => c.id !== chatId) } : prev);
+    if (clearMine) await supabase.from("chat_messages").delete().eq("chat_id", chatId).eq("sender_id", uid);
+    const { error } = await supabase.from("chat_participants").delete().eq("chat_id", chatId).eq("user_id", uid);
+    if (error) { cache.setQueryData(key, before); setNotice("The chat couldn't be deleted. Try again."); return; }
+    cache.removeQueries({ queryKey: chatKey(chatId) });
+  }
+  function onCardTap(chatId: string) {
+    const now = Date.now();
+    const last = lastCardTap.current;
+    if (last && last.id === chatId && now - last.at < 320) { lastCardTap.current = null; setConfirmDelete(chatId); return; }
+    lastCardTap.current = { id: chatId, at: now };
+    window.setTimeout(() => {
+      if (lastCardTap.current?.id === chatId && lastCardTap.current.at === now) { lastCardTap.current = null; setActive(chatId); setNotice(null); }
+    }, 320);
   }
 
   function goTo(target: NavTarget) {
@@ -259,43 +312,68 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" maxLength={30} className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
       </label>
       {!session && <div className="flex items-center justify-between gap-3 rounded-xl border border-glass-border p-3"><p className="text-sm text-muted-foreground">Sign in to start private 1:1 chats.</p><Button size="sm" className="bg-gradient-secret shrink-0" onClick={signIn}>Sign in to chat</Button></div>}
-      {threads.isLoading && <div role="status" aria-label="Loading chats" className="h-16 animate-pulse rounded-xl bg-muted" />}
+      {threads.isLoading && <div role="status" aria-label="Loading chats" className="space-y-2">{[0, 1, 2].map(i => <span key={i} className="vz-shimmer h-16 rounded-xl" />)}</div>}
       {threads.isError && <div role="alert" className="flex items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Your chats couldn’t connect.</p><Button variant="outline" onClick={() => void threads.refetch()}>Retry</Button></div>}
       {session && threads.isSuccess && visibleChats.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{search.trim() ? "No chats match that name." : "No active chats yet."}</p>}
       {visibleChats.map((thread, i) => {
         const person = threads.data?.people[thread.id];
         const unread = threads.data?.unread[thread.id] ?? 0;
-        return <Button key={thread.id} variant="outline" onClick={() => { setActive(thread.id); setNotice(null); }} className="h-auto w-full justify-start gap-3 p-3">
+        return <Button key={thread.id} variant="outline" onClick={() => onCardTap(thread.id)} aria-label={`Chat with ${person?.username ? `@${person.username}` : "private chat"} · double-tap to delete`} className="h-auto w-full justify-start gap-3 p-3">
           <ChatAvatar username={person?.username} avatarUrl={person?.avatar_url} />
           <span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-semibold">{person?.username ? `@${person.username}` : `Private chat ${i + 1}`}</span>{thread.last_message_at && <span className="block text-[11px] text-muted-foreground">Active {ago(thread.last_message_at)} ago</span>}</span>
           {unread > 0 && <span aria-label={`${unread} unread`} className="bg-gradient-secret grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-primary-foreground">{unread > 9 ? "9+" : unread}</span>}
         </Button>;
       })}
     </> : <>
-      <div className="vz-sticky-head flex items-center justify-between gap-3"><Button variant="ghost" size="sm" onClick={() => { setActive(null); setNotice(null); }}><ArrowLeft className="h-4 w-4" />All chats</Button><h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">{active === "ai" ? <><Logo className="h-9 w-9 shrink-0 rounded-[24%] object-cover" /><span className="truncate">VYZUN AI</span></> : <><ChatAvatar username={threads.data?.people[active]?.username} avatarUrl={threads.data?.people[active]?.avatar_url} className="h-9 w-9 text-sm" /><span className="truncate">{threads.data?.people[active]?.username ? `@${threads.data.people[active]!.username}` : "Private chat"}</span></>}</h2>{active !== "ai" && <div className="flex gap-1"><SafetyMenu userId={threads.data?.people[active]?.id} username={threads.data?.people[active]?.username} chatId={active} onBlocked={() => { const name = threads.data?.people[active]?.username; setActive(null); setNotice(`${name ? `@${name}` : "This person"} is blocked. They can't message you, and you won't see their Reels.`); }} /><Button variant="outline" size="icon" aria-label="Audio call" onClick={() => setNotice("Calling is not connected yet. No call was placed.")}><Phone className="h-4 w-4" /></Button><Button variant="outline" size="icon" aria-label="Video call" onClick={() => setNotice("Video calling is not connected yet. No call was placed.")}><Video className="h-4 w-4" /></Button></div>}</div>
+      <div className="vz-sticky-head flex items-center justify-between gap-3"><Button variant="ghost" size="sm" onClick={() => { setActive(null); setNotice(null); }}><ArrowLeft className="h-4 w-4" />All chats</Button><h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">{active === "ai" ? <><Logo className="h-9 w-9 shrink-0 rounded-[24%] object-cover" /><span className="truncate">VYZUN AI</span></> : threads.data?.people[active]?.username ? <Link to="/profile" search={{ u: threads.data.people[active]!.username }} aria-label={`Open @${threads.data.people[active]!.username}'s profile`} className="flex min-w-0 items-center gap-2 active:opacity-80"><ChatAvatar username={threads.data.people[active]!.username} avatarUrl={threads.data.people[active]!.avatar_url} className="h-9 w-9 text-sm" /><span className="truncate">@{threads.data.people[active]!.username}</span></Link> : <><ChatAvatar className="h-9 w-9 text-sm" /><span className="truncate">Private chat</span></>}</h2>{active !== "ai" && <div className="flex gap-1"><SafetyMenu userId={threads.data?.people[active]?.id} username={threads.data?.people[active]?.username} chatId={active} onBlocked={() => { const name = threads.data?.people[active]?.username; setActive(null); setNotice(`${name ? `@${name}` : "This person"} is blocked. They can't message you, and you won't see their Reels.`); }} /><Button variant="outline" size="icon" aria-label="Audio call" onClick={() => setNotice("Calling is not connected yet. No call was placed.")}><Phone className="h-4 w-4" /></Button><Button variant="outline" size="icon" aria-label="Video call" onClick={() => setNotice("Video calling is not connected yet. No call was placed.")}><Video className="h-4 w-4" /></Button></div>}</div>
       {active === "ai" ? <>
         <div className="chat-ambience rounded-lg border border-magenta/30 p-4"><p className="text-sm leading-relaxed">Hey, I’m VYZUN AI ✨ your Verified Vibe Guide. Ask me anything — or say “take me to the map”, “open reels” or “go to my profile” and I’ll take you there.</p><div className="mt-3 flex flex-wrap gap-2">{ICEBREAKERS.map(prompt => <Button key={prompt} size="sm" variant="outline" className="h-auto whitespace-normal rounded-full text-left text-xs" onClick={() => openAI(prompt)}>{prompt}</Button>)}</div><GuideActions actions={["map", "scan", "halo"]} onHalo={() => setPaid(VIP_HALO)} /></div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="AI task">{TASKS.map(t => <Button key={t.key} size="sm" variant={task === t.key ? "default" : "outline"} onClick={() => setTask(t.key)}>{t.label}</Button>)}</div>
         <div className="min-h-40 space-y-4" aria-live="polite">{answers.map((answer, i) => <div key={i} className="space-y-2"><p className="vz-bubble-out ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm">{answer.prompt}</p><div className="w-fit max-w-[90%] rounded-2xl rounded-bl-md border border-glass-border px-4 py-3">{answer.text ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{answer.text}</p> : <span role="status" aria-label="VYZUN AI is typing" className="vz-typing inline-flex py-1"><span /><span /><span /></span>}{answer.actions && <GuideActions actions={answer.actions} onHalo={() => setPaid(VIP_HALO)} />}{answer.nav && <Button size="sm" variant="aiCta" className="mt-3" onClick={() => goTo(answer.nav!)}>Open {NAV_DESTINATIONS[answer.nav].label}</Button>}</div></div>)}<div ref={bottom} /></div>
         <form onSubmit={e => { e.preventDefault(); void send(); }} className="flex items-end gap-2"><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} rows={2} aria-label="Message VYZUN AI" placeholder={task === "guide" ? "Ask anything — or say “open reels”…" : "What are you creating?"} className="min-w-0 flex-1 resize-none rounded-xl border border-glass-border bg-background px-3 py-2 text-sm" /><Button type="submit" aria-label="Send to VYZUN AI" disabled={busy || !draft.trim()} className="bg-gradient-brand h-11 w-11 shrink-0 rounded-full p-0"><Send className="h-4 w-4" /></Button></form>
       </> : <>
-        <div className="chat-ambience rounded-lg border border-cyan/30 p-3"><p className="text-xs font-semibold text-cyan">Aura Match · —</p><div className="mt-2 h-1 rounded-full bg-muted" /><p className="mt-2 text-[11px] text-muted-foreground">Compatibility needs both participants’ shared Aura Cards.</p></div>
-        <Button variant="outline" className="h-auto w-full whitespace-normal border-magenta/40 py-3" onClick={() => setPaid({ title: "Instant Identity Unmask", price: "$4.99", description: "Identity is revealed only with both participants’ consent and verified payment. No verified mutual match is available." })}>$4.99 · Instant Identity Unmask</Button>
-        {messages.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading messages…</p>}
+        <div className="vz-mini-capsule flex h-8 items-center gap-2 rounded-full pl-3 pr-1 text-[11px]">
+          <span className="min-w-0 flex-1 truncate font-semibold text-cyan" title="Compatibility needs both participants’ shared Aura Cards.">✨ Aura Match · —</span>
+          <button type="button" onClick={() => setPaid({ title: "Instant Identity Unmask", price: "$4.99", description: "Identity is revealed only with both participants’ consent and verified payment. No verified mutual match is available." })} className="bg-gradient-brand h-6 shrink-0 rounded-full px-2.5 font-bold text-primary-foreground active:scale-95">$4.99 Unmask</button>
+        </div>
+        {messages.isLoading && <div role="status" aria-label="Loading messages" className="space-y-2">{[60, 40, 70].map((w, i) => <span key={i} className={cn("vz-shimmer h-9 rounded-2xl", i % 2 && "ml-auto")} style={{ width: `${w}%` }} />)}</div>}
         {messages.isError && <p role="alert" className="text-sm text-destructive">Messages could not be loaded.</p>}
         {messages.isSuccess && messages.data.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Say hi 👋 Messages arrive live.</p>}
         <div className="space-y-2" aria-live="polite">{messages.data?.map(message => {
           const mine = message.sender_id === session?.user.id;
           return <div key={message.id} className={cn("flex max-w-[90%] flex-col", mine && "ml-auto items-end")}>
-            <p className={cn("whitespace-pre-wrap rounded-2xl border border-glass-border px-4 py-2.5 text-sm", mine && "vz-bubble-out rounded-br-md", message.status === "sending" && "opacity-70")}>{message.body ?? "Media message"}</p>
+            <button type="button" onClick={() => setMenuFor(message)} onContextMenu={e => { e.preventDefault(); setMenuFor(message); }} aria-label="Message options" className={cn("vz-msg-bubble whitespace-pre-wrap rounded-2xl border border-glass-border px-4 py-2.5 text-left text-sm", mine && "vz-bubble-out rounded-br-md", message.status === "sending" && "opacity-70")}>
+              {message.reply_to && (() => { const q = messages.data?.find(m => m.id === message.reply_to); return <span className="mb-1 block truncate border-l-2 border-magenta pl-2 text-[11px] opacity-80">{q?.body ?? "Original message"}</span>; })()}
+              {message.body ?? "Media message"}
+            </button>
             {mine && message.status === "failed" ? <button onClick={() => void retry(message)} className="mt-1 text-[11px] text-destructive underline">Not sent · Tap to retry</button> : <span className="mt-0.5 text-[10px] text-muted-foreground">{message.status === "sending" ? "Sending…" : ago(message.created_at)}</span>}
           </div>;
         })}<div ref={bottom} /></div>
+        <div className="vz-composer-dock">
+        {replyTo && <div className="vz-mini-capsule mb-1 flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs"><Reply className="h-3.5 w-3.5 shrink-0 text-magenta" /><span className="min-w-0 flex-1 truncate">Replying to: {replyTo.body}</span><button aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div>}
         <ChatComposer onSend={sendChat} onBattle={() => setBattle(true)} onLoot={() => setPaid({ title: "Secret Loot Box", price: "$1.99", description: "Self-destructing secrets require encrypted delivery, recipient consent and 24-hour expiry. Reward odds must be disclosed before any verified purchase. Delivery is not activated." })} />
+        </div>
       </>}
     </>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     <ActionDialog title={battle ? "Aura Battle" : null} description="A holographic duel needs both participants’ shared Aura Cards and consent. No opponent score or match is available yet." onClose={() => setBattle(false)}><Button asChild className="bg-gradient-vyzun"><Link to="/">Create your Aura Card</Link></Button></ActionDialog>
     <PaidActionSheet action={paid} onClose={() => setPaid(null)} />
+    {menuFor && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={() => setMenuFor(null)}>
+      <div role="menu" aria-label="Message actions" className="vz-msg-menu w-full max-w-sm overflow-hidden rounded-3xl p-2" onClick={e => e.stopPropagation()}>
+        <p className="line-clamp-2 px-3 py-2 text-xs text-muted-foreground">{menuFor.body}</p>
+        {[
+          ...(menuFor.sender_id === session?.user.id ? [{ label: "Unsend", icon: Trash2, danger: true, run: () => void unsend(menuFor) }] : []),
+          { label: "Copy Text", icon: Copy, run: () => void copyText(menuFor.body ?? "") },
+          { label: "Reply", icon: Reply, run: () => setReplyTo(menuFor) },
+          { label: "Share Message", icon: Share2, run: () => void shareText(menuFor.body ?? "") },
+        ].map(({ label, icon: Icon, run, ...rest }) => <button key={label} role="menuitem" onClick={() => { run(); setMenuFor(null); }} className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium active:bg-muted", "danger" in rest && "text-destructive")}><Icon className="h-4 w-4" />{label}</button>)}
+      </div>
+    </div>}
+    <ActionDialog title={confirmDelete ? "Delete this chat?" : null} description="The conversation is removed from your Messages. Clearing also unsends every message you sent in it." onClose={() => setConfirmDelete(null)}>
+      {confirmDelete && <div className="grid gap-2">
+        <Button variant="destructive" onClick={() => void deleteChat(confirmDelete, false)}>Delete Full Chat</Button>
+        <Button variant="outline" onClick={() => void deleteChat(confirmDelete, true)}>Clear Conversation & Delete</Button>
+      </div>}
+    </ActionDialog>
   </section>;
 }

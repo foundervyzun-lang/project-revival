@@ -47,7 +47,7 @@ use the editor.
 - Keep date-based Aura variation and streak arithmetic in pure browser-safe helpers so the UI can refresh at local midnight without fabricating activity data.
 - App UI text goes through `useT()`/`translate()` from `src/lib/i18n.ts`; every listed language must have every key (tested), brand names stay in Latin script and user content is never translated — keeps languages complete and the brand consistent.
 - Account deletion runs only through the authenticated `deleteMyAccount` server function, which deletes the caller's own auth user (app rows cascade) — clients can never delete other users.
-- Like totals are read through the `reel_like_counts` database function; reaction and follow rows are visible only to their owner — prevents exposing who liked or followed whom.
+- Like totals are read through the `reel_like_counts` database function; reaction and follow rows are visible only to their owner, and Vibers/Vibing lists come only from the `vibe_list` function (respects private profiles and blocks) — prevents exposing who liked whom.
 - Chat profile pictures render through `ChatAvatar`, which mirrors the Profile picture's squircle frame — keeps chats and profiles visually identical.
 - The app keeps its own managed Cloud backend: never repoint auth, storage or server functions at an externally supplied Supabase URL or publishable key — those services need private server access a publishable key cannot provide.
 - VYZUN AI navigation goes through `src/lib/vyzun-nav.ts`: clear "take me to" phrases route locally without an AI call, and AI replies may only navigate via a trailing `[[nav:target]]` marker validated against NAV_DESTINATIONS — keeps routing instant and limited to real screens.
@@ -55,3 +55,7 @@ use the editor.
 - Reel comments post through the AI-checked `postReelComment` server function with optimistic display; campus pins are one row per user with a database-enforced 24h window and realtime refresh — clients never set expiry.
 - Signed-in face scans go through `scanAura`, which analyses the photo in memory and saves only the resulting scan and private Aura Card; guests keep the on-device reading.
 - Shared server data (my profile, pins, comments, chat threads) lives in React Query caches so optimistic updates and realtime events patch one source of truth.
+- Notifications are created only by the `notify_activity` database trigger (follows, messages, Reel likes/comments, Secret drops); one app-wide `LiveNotifications` subscription in __root feeds the cache and toasts — clients never insert notifications.
+- Full-screen views (other people's profiles, open chats, list overlays) add the `vz-fullscreen`/`vz-chat-thread` class to hide the bottom tabs via CSS — no per-route nav logic.
+- No backdrop-filter blur on scrolling content (cards, reel overlays, nav); use solid tinted glass for 60fps on phones. Loading states use `.vz-shimmer` skeletons, not spinners.
+- Recent searches persist on-device via `src/lib/search-history.ts` (deduped, capped) so new searches never wipe history.
