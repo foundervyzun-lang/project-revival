@@ -3,6 +3,10 @@ import { SafetyMenu } from "./SafetyMenu";
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck, Flame, Heart, MessageCircle, MoreHorizontal, Music2, Pause, Play, Send, ShoppingBag, Swords, UserRound, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { useVibeState } from "@/lib/social";
+import { useVyzunSession } from "@/hooks/use-vyzun-session";
+import { useT } from "@/lib/vyzun-store";
 
 export type SlideReel = {
   id: string;
@@ -38,13 +42,17 @@ const DOUBLE_TAP_MS = 260;
 
 /** One full-screen 9:16 reel: tap to play/pause, double-tap for a neon heart burst. */
 export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, commentCount, fireCount, shareCount, fired, vibing, muted, media, isOwn, onAction }: Props) {
+  const { session, profile } = useVyzunSession();
+  const connection = useVibeState(session?.user.id, reel.creator_id);
+  const t = useT();
+  const avatar = isOwn ? profile?.avatar_url ?? reel.creator?.avatar_url : reel.creator?.avatar_url;
   const onToggleMute = () => onAction("mute", reel);
   const onLike = (force?: boolean) => onAction("like", reel, force);
   const onFire = () => onAction("fire", reel);
   const onComments = () => onAction("comments", reel);
   const onShare = () => onAction("share", reel);
   const onBattle = () => onAction("battle", reel);
-  const onVibeWith = () => onAction("vibe", reel);
+  const onVibeWith = () => { if (!session) onAction("vibe", reel); else connection.toggle.mutate(!connection.vibing); };
   const onProducts = () => onAction("products", reel);
   const section = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -112,7 +120,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
   return (
     <section ref={section} id={`reel-${reel.id}`} className="relative h-[100dvh] w-full snap-start snap-always overflow-hidden">
       {media !== "poster"
-        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload="auto" disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
+        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload="metadata" disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
         : reel.thumbnail_url ? <img src={reel.thumbnail_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" /> : null}
       <div className="rv-scrim pointer-events-none absolute inset-x-0 bottom-0 h-3/5" />
 
@@ -153,12 +161,12 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
 
       <div className="absolute inset-x-0 bottom-24 z-10 space-y-2 pl-4 pr-16">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Link to="/profile" search={{ u: reel.creator?.username }} aria-label={`Open @${reel.creator?.username ?? "creator"}'s profile`} className="rv-avatar h-11 w-11 shrink-0 active:scale-95"><span className="rv-avatar-inner">{reel.creator?.avatar_url ? <img src={reel.creator.avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-6" />}</span></Link>
+          <Link to="/profile" search={{ u: reel.creator?.username }} aria-label={`Open @${reel.creator?.username ?? "creator"}'s profile`} className="rv-avatar h-11 w-11 shrink-0 active:scale-95"><span className="rv-avatar-inner">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-6" />}</span></Link>
           <Link to="/profile" search={{ u: reel.creator?.username }} className="rv-text flex min-w-0 items-center gap-1 text-sm font-bold">
             <span className="truncate">@{reel.creator?.username ?? "creator"}</span>
             {reel.creator?.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-cyan" />}
           </Link>
-          {!isOwn && <button onClick={onVibeWith} aria-pressed={vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{vibing ? "✓ Vibing" : "+ Vibe With"}</button>}
+          {!isOwn && <Button onClick={onVibeWith} disabled={!!session && (!connection.ready || connection.toggle.isPending)} title={connection.toggle.isError ? "Couldn't save the change. Try again." : undefined} aria-pressed={connection.vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{connection.vibing ? `✓ ${t("profile.vibing")}` : "+ Vibe With"}</Button>}
         </div>
         {(reel.caption || reel.hashtags.length > 0) && (
           <button onClick={() => setExpanded(v => !v)} className="rv-text block w-full text-left text-sm" aria-expanded={expanded}>

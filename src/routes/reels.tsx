@@ -152,7 +152,6 @@ function ReelsPage() {
   const [shareDelta, setShareDelta] = useState<Record<string, number>>({});
   const [commentDelta, setCommentDelta] = useState<Record<string, number>>({});
   useEffect(() => { setCommentDelta({}); }, [commentCounts.dataUpdatedAt]);
-  const [vibed, setVibed] = useState<Record<string, boolean>>({});
   const [studio, setStudio] = useState(false);
   const [products, setProducts] = useState(false);
   const [paid, setPaid] = useState<PaidAction | null>(null);
@@ -183,12 +182,7 @@ function ReelsPage() {
   /** Optimistic follow from a Reel. */
   async function vibeWith(creatorId: string) {
     if (!session) { status("Sign in", "Sign in to Vibe With creators."); return; }
-    if (creatorId === session.user.id) { status("That's you ✨", "This is your own Reel."); return; }
-    if (vibed[creatorId]) return;
-    setVibed(v => ({ ...v, [creatorId]: true }));
-    const { error } = await supabase.from("social_connections").upsert({ follower_id: session.user.id, following_id: creatorId, state: "active" }, { onConflict: "follower_id,following_id" });
-    if (error) { setVibed(v => ({ ...v, [creatorId]: false })); status("Not saved", "Couldn't Vibe With this creator. Try again."); return; }
-    void cache.invalidateQueries({ queryKey: ["my-profile"] });
+    if (creatorId === session.user.id) return;
   }
 
   const isFired = (id: string) => fired[id] ?? myFires.data?.has(id) ?? false;
@@ -303,7 +297,7 @@ function ReelsPage() {
             fireCount={engagement.isSuccess ? formatCount(fireTotal(item.reel.id)) : "—"}
             shareCount={engagement.isSuccess ? formatCount((engagement.data[item.reel.id]?.shares ?? 0) + (shareDelta[item.reel.id] ?? 0)) : "—"}
             fired={isFired(item.reel.id)}
-            vibing={!!vibed[item.reel.creator_id]}
+            vibing={false}
             muted={muted}
             media={mediaFor(item.reel.id)}
             isOwn={item.reel.creator_id === session?.user.id}

@@ -1,5 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AvatarCropper } from "@/components/vyzun/AvatarCropper";
+import { useAvatarUpload } from "@/hooks/use-avatar-upload";
+import { toast } from "sonner";
 import {
   BadgeCheck,
   Camera,
@@ -88,6 +91,9 @@ function ProfilePage() {
   const isBlocked = !isSelf && !!viewed?.id && !!blocks.data?.has(viewed.id);
   const reels = useCreatorReels(viewed?.id, isSelf && !!session);
   const [vibeList, setVibeList] = useState<VibeKind | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const avatarUpload = useAvatarUpload();
   const cardsOwner = isSelf ? session?.user.id : viewed?.id;
   const cloudCards = useQuery({
     queryKey: ["aura-cards", cardsOwner], enabled: !!cardsOwner, staleTime: 60_000,
@@ -101,11 +107,13 @@ function ProfilePage() {
 
   return (
     <div className={cn("pb-28", !isSelf && "vz-fullscreen pb-10")}>
+      {photo && <AvatarCropper file={photo} onCancel={() => setPhoto(null)} onSave={file => { setPhoto(null); void avatarUpload.save(file).catch(error => toast.error(error instanceof Error ? error.message : "Couldn't save your photo.")); }} />}
+      {isSelf && session && <input ref={photoInput} type="file" accept="image/*" aria-label={tr("profile.edit")} className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) setPhoto(file); event.target.value = ""; }} />}
       <header className="mx-auto max-w-lg px-5 pt-6">
         {!isSelf && <BackButton />}
         <div className="mt-2 flex items-center gap-4">
           <div className="relative">
-            <span className="profile-squircle grid h-20 w-20 place-items-center overflow-hidden rounded-3xl border-2 border-cyan bg-gradient-vyzun text-2xl font-bold text-primary-foreground">{viewedAvatar ? <img src={viewedAvatar} alt={`@${viewedHandle}`} className="h-full w-full object-cover" /> : viewedHandle[0]?.toUpperCase()}</span>
+            <Button variant="ghost" disabled={avatarUpload.uploading} onClick={() => { if (isSelf && session) photoInput.current?.click(); }} aria-label={isSelf && session ? tr("profile.edit") : `@${viewedHandle}`} className="profile-squircle grid h-20 w-20 place-items-center overflow-hidden rounded-3xl border-2 border-cyan bg-gradient-vyzun p-0 text-2xl font-bold text-primary-foreground">{viewedAvatar ? <img src={viewedAvatar} alt={`@${viewedHandle}`} className="h-full w-full object-cover" /> : viewedHandle[0]?.toUpperCase()}</Button>
           </div>
           <div className="min-w-0">
             <h1 className="flex items-center gap-1.5 truncate text-xl font-semibold">

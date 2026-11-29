@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PROFILE_FIELDS, type VyzunProfile } from "@/hooks/use-vyzun-session";
+import { writeVibe } from "./vibe-write";
 
 export const publicProfileKey = (username?: string) => ["public-profile", username?.toLowerCase()] as const;
 
@@ -35,14 +36,11 @@ export function useVibeState(myId?: string, targetId?: string) {
   const toggle = useMutation({
     mutationFn: async (next: boolean) => {
       if (!myId || !targetId) throw new Error("not_signed_in");
-      const { error } = next
-        ? await supabase.from("social_connections").upsert({ follower_id: myId, following_id: targetId, state: "active" }, { onConflict: "follower_id,following_id" })
-        : await supabase.from("social_connections").delete().eq("follower_id", myId).eq("following_id", targetId);
-      if (error) throw error;
+      await writeVibe(supabase, myId, targetId, next);
     },
     // Optimistic: flip instantly, roll back on failure.
-    onMutate: async (next) => {
-      await cache.cancelQueries({ queryKey: key });
+    onMutate: (next) => {
+      void cache.cancelQueries({ queryKey: key });
       const previous = cache.getQueryData<boolean>(key);
       cache.setQueryData(key, next);
       return { previous };
@@ -52,6 +50,8 @@ export function useVibeState(myId?: string, targetId?: string) {
       void cache.invalidateQueries({ queryKey: ["my-profile"] });
       void cache.invalidateQueries({ queryKey: ["public-profile"] });
       void cache.invalidateQueries({ queryKey: ["reel-feed"] });
+      void cache.invalidateQueries({ queryKey: ["vibe-list"] });
+      void cache.invalidateQueries({ queryKey: ["share-friends"] });
     },
   });
   return { vibing: state.data ?? false, ready: state.isSuccess, toggle };

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Camera, Loader2 } from "lucide-react";
-import { localAvatar, uploadAvatar } from "@/lib/avatar";
+import { ArrowLeft, Camera } from "lucide-react";
+import { localAvatar } from "@/lib/avatar";
+import { useAvatarUpload } from "@/hooks/use-avatar-upload";
 import { AvatarCropper } from "./AvatarCropper";
 import { BLOCKED_WORDS_MESSAGE, containsBlockedWords, safetyErrorMessage } from "@/lib/safety";
 import {
@@ -272,22 +273,13 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
   }
 
   const [cropping, setCropping] = useState<File | null>(null);
+  const avatarUpload = useAvatarUpload();
   async function changeAvatar(file?: File) {
     if (!file) return;
     setUploading(true);
     try {
       if (session) {
-        // Show the new picture instantly while it uploads in the background.
-        const preview = URL.createObjectURL(file);
-        const before = cloud?.avatar_url ?? null;
-        cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: preview } : prev));
-        const url = await uploadAvatar(session.user.id, file).catch((err: unknown) => { cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: before } : prev)); throw err; });
-        // Instant everywhere: patch the shared profile cache, no refresh needed.
-        cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: url } : prev));
-        void cache.invalidateQueries({ queryKey: ["public-profile"] });
-        URL.revokeObjectURL(preview);
-        void cache.invalidateQueries({ queryKey: ["direct-chats"] });
-        void cache.invalidateQueries({ queryKey: ["share-friends"] });
+        await avatarUpload.save(file);
         setNotice("Profile picture updated.");
       } else {
         const url = await localAvatar(file);
@@ -389,7 +381,7 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
                 onClick={() => avatarInput.current?.click()}
                 className="flex items-center gap-1.5 rounded-xl border border-glass-border px-3 py-2 text-xs font-semibold tap active:tap-active disabled:opacity-50"
               >
-                {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                {uploading ? <span className="vz-shimmer h-3.5 w-3.5 rounded-full" /> : <Camera className="h-3.5 w-3.5" />}
                 {uploading ? "Uploading" : "Change"}
               </button>
               <input ref={avatarInput} type="file" accept="image/*" className="hidden" aria-label="Upload profile picture" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropping(f); e.target.value = ""; }} />

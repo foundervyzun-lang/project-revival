@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Loader2, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useVyzun } from "@/lib/vyzun-store";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
 import { usePublicProfile, useVibeState } from "@/lib/social";
@@ -43,26 +44,23 @@ export function VibeWithButton({
   const label = isVibing ? "Vibing" : "Vibe With";
 
   return (
-    <button
+    <Button
+      disabled={busy || (!!session && !live.ready)}
       onClick={toggle}
       aria-pressed={isVibing}
       title={error ?? undefined}
       className={cn(
         "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold tap active:tap-active",
-        isVibing
-          ? "border border-glass-border text-foreground"
-          : "bg-gradient-vyzun text-primary-foreground",
+        "bg-gradient-vyzun text-primary-foreground",
         className,
       )}
     >
-      {busy ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-      ) : isVibing ? (
+      {isVibing ? (
         <Check className="h-4 w-4 shrink-0" />
       ) : (
         <Plus className="h-4 w-4 shrink-0" />
       )}
       <span className="truncate">{error ?? label}</span>
-    </button>
+    </Button>
   );
 }
