@@ -1,4 +1,11 @@
 # VYZUN finalization
+## Nov 29 requested upgrade
+- [ ] Repair shared two-way optimistic Vibe writes and verify permissions.
+- [ ] Direct Profile photo picker, touch crop, and shared optimistic photo updates.
+- [ ] Race-safe Activity badge clearing and Instagram-style discovery results.
+- [ ] Remove scrolling blur/spinners; verify login and supported OTP configuration.
+- [ ] Run targeted tests and signed-in phone/desktop checks; document external limits.
+
 - [x] Part 2: Reels categories, thumb-accessible controls, approved-media query and fifth-slot house sponsorship; no fictional creators or counts.
 - [x] Part 2: squircle Profile, aligned working Edit/QR/Settings actions, Posts/Reels/Aura Cards and compact creator offers.
 - [x] Part 2: pinned AI starter prompts and local-only chat media composer with explicit delivery availability.
