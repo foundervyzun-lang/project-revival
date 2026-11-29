@@ -112,7 +112,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
   return (
     <section ref={section} id={`reel-${reel.id}`} className="relative h-[100dvh] w-full snap-start snap-always overflow-hidden">
       {media !== "poster"
-        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload={media === "play" ? "auto" : "metadata"} disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
+        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload="auto" disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
         : reel.thumbnail_url ? <img src={reel.thumbnail_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" /> : null}
       <div className="rv-scrim pointer-events-none absolute inset-x-0 bottom-0 h-3/5" />
 
@@ -130,7 +130,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
         ? <button onClick={() => onAction("manage", reel)} aria-label="Reel options" className="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 grid h-9 w-9 place-items-center rounded-full"><MoreHorizontal className="h-4 w-4" /></button>
         : <SafetyMenu userId={reel.creator_id} username={reel.creator?.username} reelId={reel.id} triggerClassName="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 h-9 w-9 rounded-full border-0" />}
 
-      <svg width="0" height="0" className="absolute" aria-hidden><defs><linearGradient id="vz-brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style={{ stopColor: "var(--vz-brand-purple)" }} /><stop offset="100%" style={{ stopColor: "var(--vz-brand-pink)" }} /></linearGradient></defs></svg>
+      <svg width="0" height="0" className="absolute" aria-hidden><defs><linearGradient id="vz-brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style={{ stopColor: "var(--vz-brand-cyan)" }} /><stop offset="50%" style={{ stopColor: "var(--vz-brand-purple)" }} /><stop offset="100%" style={{ stopColor: "var(--vz-brand-pink)" }} /></linearGradient></defs></svg>
       <aside className="absolute bottom-24 right-2 z-10 flex flex-col items-center gap-2" aria-label="Reel actions">
         <div className="flex flex-col items-center gap-0.5">
           <button className={cn("rv-pill", bloom["like"] && "vz-pop")} aria-label="Like" aria-pressed={liked} key={`like-${bloom["like"] ?? 0}`} onClick={() => { pop("like"); onLike(); }}><Heart /></button>

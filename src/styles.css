@@ -688,13 +688,13 @@
 .rv-text { text-shadow: 0 2px 8px var(--rv-shadow); overflow-wrap: anywhere; }
 .rv-hashtag { color: var(--rv-cyan); }
 .theme-light .rv-hashtag { color: oklch(0.55 0.15 220); }
-.rv-audio { background: var(--rv-glass); border: 1px solid var(--rv-glass-edge); backdrop-filter: blur(12px); }
+.rv-audio { background: var(--rv-glass); border: 1px solid var(--rv-glass-edge); }
 .rv-marquee { display: inline-flex; gap: 2.5rem; white-space: nowrap; animation: rv-marquee 9s linear infinite; }
 @keyframes rv-marquee { to { transform: translateX(-50%); } }
 .rv-eq span { width: 3px; border-radius: 2px; background: linear-gradient(var(--rv-magenta), var(--rv-cyan)); animation: rv-eq 900ms ease-in-out infinite alternate; }
 .rv-eq span:nth-child(2) { animation-delay: -300ms; } .rv-eq span:nth-child(3) { animation-delay: -600ms; } .rv-eq span:nth-child(4) { animation-delay: -150ms; }
 @keyframes rv-eq { from { height: 30%; } to { height: 100%; } }
-.rv-scrim { background: linear-gradient(transparent, color-mix(in oklab, var(--rv-bg) 55%, transparent) 50%, color-mix(in oklab, var(--rv-bg) 92%, transparent)); }
+.rv-scrim { display: none; } /* crystal-clear Reels: readability comes from text-shadow, not a fog overlay */
 .rv-play-ring { border: 4px solid transparent; border-radius: 9999px; background: linear-gradient(var(--rv-bg), var(--rv-bg)) padding-box, var(--rv-ring) border-box; box-shadow: 0 0 34px -4px color-mix(in oklab, var(--rv-magenta) 70%, transparent), 0 0 30px -6px var(--rv-cyan), inset 0 0 26px -10px var(--rv-violet); }
 .rv-refresh { color: var(--rv-cyan); text-shadow: 0 0 12px color-mix(in oklab, var(--rv-cyan) 60%, transparent); }
 .theme-light .rv-refresh { color: oklch(0.55 0.15 220); }
@@ -795,8 +795,9 @@
 :root {
   --vz-brand-purple: oklch(0.627 0.265 303.9);
   --vz-brand-pink: oklch(0.656 0.241 354.3);
-  --gradient-brand: linear-gradient(135deg, var(--vz-brand-purple), var(--vz-brand-pink));
-  --glow-brand: 0 0 14px -2px color-mix(in oklab, var(--vz-brand-pink) 70%, transparent), 0 0 10px -4px var(--vz-brand-purple);
+  --vz-brand-cyan: oklch(0.715 0.126 215.2);
+  --gradient-brand: linear-gradient(135deg, var(--vz-brand-cyan), var(--vz-brand-purple) 50%, var(--vz-brand-pink));
+  --glow-brand: 0 0 14px -2px color-mix(in oklab, var(--vz-brand-pink) 70%, transparent), 0 0 10px -4px var(--vz-brand-purple), -2px 0 10px -4px var(--vz-brand-cyan);
 }
 @utility bg-gradient-brand { background-image: var(--gradient-brand); }
 
@@ -859,3 +860,5 @@ body:has(.studio-shell) nav[aria-label="Primary"], body:has(.vz-chat-thread) nav
 .vz-chat-thread .vz-composer-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin-inline: auto; max-width: 32rem; padding-inline: 1.25rem; }
 .vz-msg-bubble { -webkit-touch-callout: none; user-select: none; }
 .vz-msg-flash { animation: vz-bloom 260ms cubic-bezier(.34,1.56,.64,1); }
+
+.vz-dp-ring { padding: 2px; border-radius: 9999px; background: var(--gradient-brand); }

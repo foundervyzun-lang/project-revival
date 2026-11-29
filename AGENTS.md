@@ -59,3 +59,4 @@ use the editor.
 - Full-screen views (other people's profiles, open chats, list overlays) add the `vz-fullscreen`/`vz-chat-thread` class to hide the bottom tabs via CSS — no per-route nav logic.
 - No backdrop-filter blur on scrolling content (cards, reel overlays, nav); use solid tinted glass for 60fps on phones. Loading states use `.vz-shimmer` skeletons, not spinners.
 - Recent searches persist on-device via `src/lib/search-history.ts` (deduped, capped) so new searches never wipe history.
+- Notification rows deep-link from the trigger's category + payload (reel_id, username) and show the actor's DP fetched by actor_id; opening Activity marks all read immediately — keeps the bell badge honest.

@@ -1,6 +1,6 @@
-import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Globe, Mail, Moon, Search, Shield, Smartphone, Sun, User } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { LANGUAGES, useT, useVyzun, type ThemeName } from "@/lib/vyzun-store";
@@ -29,6 +29,8 @@ export function Onboarding() {
   const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  // Every sign-in problem also shows as a friendly toast so it is never missed below the fold.
+  useEffect(() => { if (authError) toast.error(authError); }, [authError]);
 
   const langs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -101,7 +103,7 @@ export function Onboarding() {
     setBusy(true); setAuthError(null);
     try {
       const { error } = await supabase.auth.signInWithOtp({ phone: phone.replace(/[^\d+]/g, "") });
-      if (error) { setAuthError(error.message); return; }
+      if (error) { setAuthError(/sms|provider|phone/i.test(error.message) ? "Phone sign-in isn't available yet. Use Google or email for now." : error.message); return; }
       setOtpSent(true);
     } catch { setAuthError("Couldn't send the code. Check your connection and try again."); }
     finally { setBusy(false); }
@@ -155,7 +157,6 @@ export function Onboarding() {
   return (
     <div className="min-h-screen px-6 pb-16 pt-14">
       <header className="flex items-center gap-3">
-        <button type="button" onClick={() => update({ onboarded: true })} aria-label="Back — keep browsing as a guest" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-glass-border tap active:tap-active"><ArrowLeft className="h-5 w-5" /></button>
         <Logo className="h-11 w-11" />
         <div>
           <Wordmark className="text-2xl" />

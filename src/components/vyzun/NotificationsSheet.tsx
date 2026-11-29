@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type Note = { id: string; title: string; body: string | null; is_read: boolean; created_at: string };
+export type Note = { id: string; title: string; body: string | null; is_read: boolean; created_at: string; category?: string; actor_id?: string | null; payload?: unknown };
 export const notificationsKey = (uid?: string) => ["notifications", uid] as const;
 
 /** My notifications, kept fresh by one live subscription filtered to my own rows. */
@@ -14,7 +14,7 @@ export function useNotifications(uid?: string, live = false) {
   const query = useQuery({
     queryKey: notificationsKey(uid), enabled: !!uid, staleTime: 60_000,
     queryFn: async (): Promise<Note[]> => {
-      const { data, error } = await supabase.from("notifications").select("id,title,body,is_read,created_at").order("created_at", { ascending: false }).limit(30);
+      const { data, error } = await supabase.from("notifications").select("id,title,body,is_read,created_at,category,actor_id,payload").order("created_at", { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },
