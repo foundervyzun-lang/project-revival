@@ -7,6 +7,9 @@ import { ChatAvatar } from "@/components/vyzun/ChatAvatar";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounced } from "@/hooks/use-debounced";
 import { addSearch, readSearches, writeSearches } from "@/lib/search-history";
+import { VibeWithButton } from "@/components/vyzun/VibeWithButton";
+import { useVyzunSession } from "@/hooks/use-vyzun-session";
+import { useT } from "@/lib/vyzun-store";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [
@@ -43,6 +46,8 @@ function useTrending() {
 }
 
 function SearchPage() {
+  const { session } = useVyzunSession();
+  const t = useT();
   const [q, setQ] = useState("");
   const term = clean(useDebounced(q, 180));
   const [recent, setRecent] = useState<string[]>([]);
@@ -59,10 +64,15 @@ function SearchPage() {
       const like = `%${term}%`;
       const [people, reels] = await Promise.all([
         supabase.from("profiles").select("id,username,display_name,avatar_url").or(`username.ilike.${like},display_name.ilike.${like}`).limit(10),
-        supabase.from("reels").select("id,caption,hashtags").eq("is_published", true).eq("moderation_state", "approved").or(`caption.ilike.${like},hashtags.cs.{${term.toLowerCase()}}`).order("created_at", { ascending: false }).limit(10),
+        supabase.from("reels").select("id,caption,hashtags,thumbnail_url,cover_path").eq("is_published", true).eq("moderation_state", "approved").eq("visibility", "public").or(`caption.ilike.${like},hashtags.cs.{${term.toLowerCase()}}`).order("created_at", { ascending: false }).limit(30),
       ]);
       if (people.error || reels.error) throw people.error ?? reels.error;
-      return { people: people.data ?? [], reels: reels.data ?? [] };
+      const paths = (reels.data ?? []).flatMap(r => !r.thumbnail_url && r.cover_path ? [r.cover_path] : []);
+      const thumbs = new Map<string, string>();
+      if (paths.length) { const { data } = await supabase.storage.from("reel-media").createSignedUrls(paths, 3600); for (const image of data ?? []) if (image.path && image.signedUrl) thumbs.set(image.path, image.signedUrl); }
+      const posts = await supabase.from("vibe_feed").select("id,body,image_url,is_anonymous,author_id").eq("moderation_state", "approved").ilike("body", like).order("created_at", { ascending: false }).limit(18);
+      if (posts.error) throw posts.error;
+      return { people: people.data ?? [], posts: posts.data ?? [], reels: (reels.data ?? []).map(r => ({ ...r, thumb: r.thumbnail_url ?? (r.cover_path ? thumbs.get(r.cover_path) : null) })) };
     },
   });
   const d = results.data;
@@ -81,19 +91,22 @@ function SearchPage() {
         <div className="space-y-2" aria-live="polite">
           {results.isError && <p className="text-sm text-destructive">Search couldn't connect. Try again.</p>}
           {!d && results.isFetching && Array.from({ length: 4 }).map((_, i) => <div key={i} className="vz-shimmer h-14 rounded-xl" />)}
-          {d && !d.people.length && !d.reels.length && <p className="py-10 text-center text-sm text-muted-foreground">No results for “{term}”.</p>}
-          {d?.people.map(p => (
-            <Link key={p.id} to="/profile" search={{ u: p.username }} onClick={() => remember(q)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
-              <ChatAvatar username={p.username} avatarUrl={p.avatar_url} className="h-11 w-11" />
-              <span className="min-w-0"><span className="block truncate text-sm font-semibold">@{p.username}</span><span className="block truncate text-xs text-muted-foreground">{p.display_name}</span></span>
+          {d && !d.people.length && !d.reels.length && !d.posts.length && <p className="py-10 text-center text-sm text-muted-foreground">No results for “{term}”.</p>}
+          {!!d?.people.length && <section aria-label={t("nav.profile")} className="border-b border-glass-border pb-3">{d.people.map(p => (
+            <div key={p.id} className="flex min-w-0 items-center gap-3 py-3">
+              <Link to="/profile" search={{ u: p.username }} onClick={() => remember(q)} className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="vz-dp-ring shrink-0"><ChatAvatar username={p.username} avatarUrl={p.avatar_url} className="h-11 w-11 rounded-full border-background" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{p.display_name}</span><span className="block truncate text-xs text-muted-foreground">@{p.username}</span></span>
+              </Link>
+              {p.id !== session?.user.id && <VibeWithButton username={p.username} className="h-8 max-w-28 shrink-0 flex-none rounded-full px-3 text-xs" />}
+            </div>
+          ))}</section>}
+          {!!d?.reels.length && <section className="pt-4"><h2 className="mb-3 text-sm font-semibold">{t("profile.reels")}</h2><div className="grid grid-cols-3 gap-1">{d.reels.map(r => (
+            <Link key={r.id} to="/reels" search={{ reel: r.id }} aria-label={r.caption || t("profile.reels")} onClick={() => remember(q)} className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-md bg-muted">
+              {r.thumb ? <img src={r.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span className="bg-gradient-brand grid h-full place-items-center text-primary-foreground"><Play className="h-5 w-5" /></span>}
             </Link>
-          ))}
-          {d?.reels.map(r => (
-            <Link key={r.id} to="/reels" search={{ reel: r.id }} onClick={() => remember(q)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted">
-              <span className="bg-gradient-brand grid h-11 w-11 place-items-center rounded-xl text-primary-foreground"><Play className="h-4 w-4" /></span>
-              <span className="line-clamp-2 text-sm">{r.caption || r.hashtags.map(t => `#${t.replace(/^#/, "")}`).join(" ") || "Reel"}</span>
-            </Link>
-          ))}
+          ))}</div></section>}
+          {!!d?.posts.length && <section className="pt-4"><h2 className="mb-3 text-sm font-semibold">{t("profile.posts")}</h2><div className="grid grid-cols-2 gap-2">{d.posts.map(post => <Link key={post.id} to="/secrets" search={{}} onClick={() => remember(q)} className="flex aspect-square min-w-0 flex-col overflow-hidden rounded-md border border-glass-border bg-muted">{post.image_url && <img src={post.image_url} alt="" loading="lazy" className="h-2/3 w-full object-cover" />}<span className="line-clamp-4 break-words p-3 text-sm">{post.body}</span></Link>)}</div></section>}
         </div>
       ) : (
         <>
@@ -103,7 +116,7 @@ function SearchPage() {
             <div className="flex flex-wrap gap-2">{trending.data.tags.map(t => <button key={t} onClick={() => setQ(`#${t}`)} className="flex items-center gap-1 rounded-full border border-glass-border px-3 py-1.5 text-xs"><Hash className="h-3 w-3" />{t}</button>)}</div></section>}
           <h2 className="mb-2 text-sm font-semibold">Trending Reels</h2>
           <div className="grid grid-cols-3 gap-0.5">
-            {trending.isLoading && Array.from({ length: 9 }).map((_, i) => <div key={i} className="aspect-[9/16] animate-pulse bg-muted" />)}
+            {trending.isLoading && Array.from({ length: 9 }).map((_, i) => <div key={i} className="vz-shimmer aspect-[9/16]" />)}
             {trending.data?.reels.map(r => (
               <Link key={r.id} to="/reels" search={{ reel: r.id }} aria-label={r.caption || "Open Reel"} className="relative aspect-[9/16] overflow-hidden bg-muted">
                 {r.thumb ? <img src={r.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span className="bg-gradient-brand grid h-full place-items-center text-primary-foreground"><Play className="h-5 w-5" /></span>}

@@ -5,6 +5,11 @@
 export const APP_NAME = "VYZUN";
 
 const en = {
+  "social.vibeWith": "Vibe With",
+  "social.failed": "Couldn’t save the change. Try again.",
+  "photo.title": "Frame your DP",
+  "photo.save": "Save DP",
+
   "profile.edit": "Edit Profile",
   "banner.title": "Today’s 3D Aura Card",
   "nav.scan": "Scan",
@@ -101,6 +106,11 @@ export type I18nKey = keyof typeof en;
 type Dict = Record<I18nKey, string>;
 
 const hi: Dict = {
+  "social.vibeWith": "वाइब करें",
+  "social.failed": "बदलाव सेव नहीं हुआ। फिर कोशिश करें।",
+  "photo.title": "अपनी DP सेट करें",
+  "photo.save": "DP सेव करें",
+
   "profile.edit": "प्रोफ़ाइल एडिट करें",
   "banner.title": "आज का 3D ऑरा कार्ड",
   "nav.scan": "स्कैन",
@@ -194,6 +204,11 @@ const hi: Dict = {
 };
 
 const es: Dict = {
+  "social.vibeWith": "Conectar",
+  "social.failed": "No se guardó el cambio. Inténtalo de nuevo.",
+  "photo.title": "Encuadra tu foto",
+  "photo.save": "Guardar foto",
+
   "profile.edit": "Editar perfil",
   "banner.title": "Tu Aura Card 3D de hoy",
   "nav.scan": "Escanear",
@@ -287,6 +302,11 @@ const es: Dict = {
 };
 
 const fr: Dict = {
+  "social.vibeWith": "Se connecter",
+  "social.failed": "Modification non enregistrée. Réessayez.",
+  "photo.title": "Cadrer votre photo",
+  "photo.save": "Enregistrer la photo",
+
   "profile.edit": "Modifier le profil",
   "banner.title": "Votre Aura Card 3D du jour",
   "nav.scan": "Scanner",
@@ -380,6 +400,11 @@ const fr: Dict = {
 };
 
 const de: Dict = {
+  "social.vibeWith": "Verbinden",
+  "social.failed": "Änderung nicht gespeichert. Erneut versuchen.",
+  "photo.title": "Profilbild zuschneiden",
+  "photo.save": "Bild speichern",
+
   "profile.edit": "Profil bearbeiten",
   "banner.title": "Deine 3D Aura Card von heute",
   "nav.scan": "Scannen",
@@ -473,6 +498,11 @@ const de: Dict = {
 };
 
 const it: Dict = {
+  "social.vibeWith": "Connetti",
+  "social.failed": "Modifica non salvata. Riprova.",
+  "photo.title": "Inquadra la tua foto",
+  "photo.save": "Salva foto",
+
   "profile.edit": "Modifica profilo",
   "banner.title": "La tua Aura Card 3D di oggi",
   "nav.scan": "Scansiona",
@@ -566,6 +596,11 @@ const it: Dict = {
 };
 
 const pt: Dict = {
+  "social.vibeWith": "Conectar",
+  "social.failed": "Não foi possível salvar. Tente novamente.",
+  "photo.title": "Enquadre sua foto",
+  "photo.save": "Salvar foto",
+
   "profile.edit": "Editar perfil",
   "banner.title": "Seu Aura Card 3D de hoje",
   "nav.scan": "Escanear",
@@ -659,6 +694,11 @@ const pt: Dict = {
 };
 
 const ar: Dict = {
+  "social.vibeWith": "تواصل",
+  "social.failed": "تعذر حفظ التغيير. حاول مجددًا.",
+  "photo.title": "ضبط صورة الملف",
+  "photo.save": "حفظ الصورة",
+
   "profile.edit": "تعديل الملف الشخصي",
   "banner.title": "بطاقة الهالة ثلاثية الأبعاد لليوم",
   "nav.scan": "مسح",
@@ -752,6 +792,11 @@ const ar: Dict = {
 };
 
 const ja: Dict = {
+  "social.vibeWith": "つながる",
+  "social.failed": "変更を保存できませんでした。再試行してください。",
+  "photo.title": "写真を調整",
+  "photo.save": "写真を保存",
+
   "profile.edit": "プロフィールを編集",
   "banner.title": "今日の3Dオーラカード",
   "nav.scan": "スキャン",
@@ -845,6 +890,11 @@ const ja: Dict = {
 };
 
 const ko: Dict = {
+  "social.vibeWith": "연결하기",
+  "social.failed": "변경을 저장하지 못했습니다. 다시 시도하세요.",
+  "photo.title": "사진 조정",
+  "photo.save": "사진 저장",
+
   "profile.edit": "프로필 편집",
   "banner.title": "오늘의 3D 오라 카드",
   "nav.scan": "스캔",
@@ -938,6 +988,11 @@ const ko: Dict = {
 };
 
 const zh: Dict = {
+  "social.vibeWith": "建立联系",
+  "social.failed": "无法保存更改，请重试。",
+  "photo.title": "调整头像",
+  "photo.save": "保存头像",
+
   "profile.edit": "编辑资料",
   "banner.title": "今日 3D 光环卡",
   "nav.scan": "扫描",
@@ -1031,6 +1086,11 @@ const zh: Dict = {
 };
 
 const ru: Dict = {
+  "social.vibeWith": "Подписаться",
+  "social.failed": "Не удалось сохранить. Попробуйте снова.",
+  "photo.title": "Кадрировать фото",
+  "photo.save": "Сохранить фото",
+
   "profile.edit": "Редактировать профиль",
   "banner.title": "Ваша 3D Aura Card на сегодня",
   "nav.scan": "Скан",

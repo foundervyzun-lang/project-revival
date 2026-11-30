@@ -30,6 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application rules
+- Social toggles share useVibeState and use insert/delete only (duplicate inserts are success); UPDATE permissions intentionally remain revoked.
+- Avatar uploads share useAvatarUpload and patch embedded profile caches; react-easy-crop owns bounded touch gestures so crop behavior stays consistent across entry points.
+- Notification clearing uses a cached read-through timestamp plus a matching database cutoff so stale fetches cannot restore badges or swallow new events.
 - Reuse SuspenseReveals and PaidActionSheet for monetization offers; shared presentation prevents duplicate controls and fake unlocks.
 - Reuse ReelStudio for every recording entry point; camera lifecycle and private export must remain consistent.
 - Use withSponsoredSlots to place ads after every four organic reel entries; do not invent paid impressions or rewarded payouts.

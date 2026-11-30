@@ -50,7 +50,11 @@ export function Onboarding() {
       const uid = data.session?.user.id;
       if (uid) {
         const { data: existing } = await supabase.from("profiles").select("username").eq("id", uid).maybeSingle();
-        if (existing?.username) setUsername(existing.username);
+        if (existing?.username) {
+          setUsername(existing.username);
+          update(s => ({ onboarded: true, profile: { ...s.profile, username: existing.username, authMode } }));
+          return;
+        }
       }
     }
     setStep("profile");
@@ -100,6 +104,7 @@ export function Onboarding() {
   }
 
   async function sendOtp() {
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.replace(/[\s()-]/g, ""))) { setAuthError("Enter your phone number with its country code, such as +1."); return; }
     setBusy(true); setAuthError(null);
     try {
       const { error } = await supabase.auth.signInWithOtp({ phone: phone.replace(/[^\d+]/g, "") });
@@ -112,6 +117,7 @@ export function Onboarding() {
   async function verifyOtp() {
     setBusy(true);
     setAuthError(null);
+    try {
     const { error } = await supabase.auth.verifyOtp({
       phone: phone.replace(/[^\d+]/g, ""),
       token: code,
@@ -123,6 +129,8 @@ export function Onboarding() {
       return;
     }
     await finish("phone");
+    } catch { setAuthError("Couldn't verify the code. Please try again."); }
+    finally { setBusy(false); }
   }
 
   async function saveProfile() {

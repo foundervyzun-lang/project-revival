@@ -166,7 +166,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
             <span className="truncate">@{reel.creator?.username ?? "creator"}</span>
             {reel.creator?.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-cyan" />}
           </Link>
-          {!isOwn && <Button onClick={onVibeWith} disabled={!!session && (!connection.ready || connection.toggle.isPending)} title={connection.toggle.isError ? "Couldn't save the change. Try again." : undefined} aria-pressed={connection.vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{connection.vibing ? `✓ ${t("profile.vibing")}` : "+ Vibe With"}</Button>}
+          {!isOwn && <Button onClick={onVibeWith} disabled={!!session && (!connection.ready || connection.toggle.isPending)} title={connection.toggle.isError ? t("social.failed") : undefined} aria-pressed={connection.vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{connection.vibing ? `✓ ${t("profile.vibing")}` : `+ ${t("social.vibeWith")}`}</Button>}
         </div>
         {(reel.caption || reel.hashtags.length > 0) && (
           <button onClick={() => setExpanded(v => !v)} className="rv-text block w-full text-left text-sm" aria-expanded={expanded}>

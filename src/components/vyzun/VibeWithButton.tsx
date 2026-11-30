@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useVyzun } from "@/lib/vyzun-store";
+import { useT, useVyzun } from "@/lib/vyzun-store";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
 import { usePublicProfile, useVibeState } from "@/lib/social";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ export function VibeWithButton({
   className?: string;
 }) {
   const { state, update } = useVyzun();
+  const t = useT();
   const { session } = useVyzunSession();
   const target = usePublicProfile(session ? username : undefined);
   const live = useVibeState(session?.user.id, target.data?.id);
@@ -32,7 +33,7 @@ export function VibeWithButton({
   function toggle() {
     setError(null);
     if (isLive) {
-      live.toggle.mutate(!isVibing, { onError: () => setError("Couldn't update. Try again.") });
+      live.toggle.mutate(!isVibing, { onError: () => setError(t("social.failed")) });
       return;
     }
     if (session && target.isSuccess && !target.data) { setError("This person isn't on VYZUN yet."); return; }
@@ -41,7 +42,7 @@ export function VibeWithButton({
     }));
   }
 
-  const label = isVibing ? "Vibing" : "Vibe With";
+  const label = isVibing ? t("profile.vibing") : t("social.vibeWith");
 
   return (
     <Button

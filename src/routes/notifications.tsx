@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Bell, Ghost, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { ChatAvatar } from "@/components/vyzun/ChatAvatar";
 import { BackButton } from "@/components/vyzun/BackButton";
-import { notificationsKey, useNotifications } from "@/components/vyzun/NotificationsSheet";
+import { useClearNotifications, useNotifications } from "@/components/vyzun/NotificationsSheet";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
 import { useVyzun } from "@/lib/vyzun-store";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,13 +28,7 @@ function ActivityPage() {
   const { update } = useVyzun();
   const uid = session?.user.id;
   const notes = useNotifications(uid);
-  const cache = useQueryClient();
-  // Opening Activity clears the unread badge at once; the database catches up in the background.
-  useEffect(() => {
-    if (!uid || !notes.data?.some(n => !n.is_read)) return;
-    cache.setQueryData(notificationsKey(uid), (prev: typeof notes.data) => prev?.map(n => ({ ...n, is_read: true })));
-    void supabase.from("notifications").update({ is_read: true }).eq("user_id", uid).eq("is_read", false);
-  }, [uid, notes.data, cache]);
+  useClearNotifications(uid);
   const actorIds = [...new Set((notes.data ?? []).map(n => n.actor_id).filter((x): x is string => !!x))];
   const actors = useQuery({
     queryKey: ["notification-actors", actorIds.join(",")], enabled: actorIds.length > 0, staleTime: 5 * 60_000,

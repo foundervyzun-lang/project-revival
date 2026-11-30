@@ -2,11 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { Bell, Search } from "lucide-react";
 import { Logo, Wordmark } from "./Logo";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
-import { useNotifications } from "./NotificationsSheet";
+import { clearNotifications, useNotifications } from "./NotificationsSheet";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function AppHeader() {
   const { session } = useVyzunSession();
   const notes = useNotifications(session?.user.id);
+  const cache = useQueryClient();
   const unread = notes.data?.filter(n => !n.is_read).length ?? 0;
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between bg-background/95 px-5 py-3">
@@ -18,7 +20,7 @@ export function AppHeader() {
         <Link to="/search" aria-label="Search VYZUN" className="grid h-10 w-10 place-items-center rounded-xl border border-glass-border tap active:tap-active">
           <Search className="h-4.5 w-4.5" />
         </Link>
-        <Link to="/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} className="relative grid h-10 w-10 place-items-center rounded-xl border border-glass-border tap active:tap-active">
+        <Link to="/notifications" onClick={() => { if (session) clearNotifications(cache, session.user.id); }} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} className="relative grid h-10 w-10 place-items-center rounded-xl border border-glass-border tap active:tap-active">
           <Bell className="h-4.5 w-4.5" />
           {unread > 0 && <span className="bg-gradient-brand absolute -right-1 -top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full px-1 text-[10px] font-bold text-primary-foreground">{unread > 9 ? "9+" : unread}</span>}
         </Link>

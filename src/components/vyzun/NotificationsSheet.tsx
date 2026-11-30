@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { applyReadThrough } from "@/lib/notification-read";
 import { Bell } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +8,23 @@ import { toast } from "sonner";
 
 export type Note = { id: string; title: string; body: string | null; is_read: boolean; created_at: string; category?: string; actor_id?: string | null; payload?: unknown };
 export const notificationsKey = (uid?: string) => ["notifications", uid] as const;
+const readThroughKey = (uid: string) => ["notification-read-through", uid] as const;
+
+export function clearNotifications(cache: QueryClient, uid: string) {
+  const through = new Date().toISOString();
+  cache.setQueryData(readThroughKey(uid), through);
+  void cache.cancelQueries({ queryKey: notificationsKey(uid) });
+  cache.setQueryData<Note[]>(notificationsKey(uid), prev => applyReadThrough(prev ?? [], through));
+  // A time boundary preserves genuinely new events that arrive during this request.
+  void Promise.resolve(supabase.from("notifications").update({ is_read: true }).eq("user_id", uid).eq("is_read", false).lte("created_at", through))
+    .then(({ error }) => { if (error) toast.error("Activity read status couldn't sync. Open Activity again to retry."); })
+    .catch(() => toast.error("Activity read status couldn't sync. Open Activity again to retry."));
+}
+
+export function useClearNotifications(uid: string | undefined, open = true) {
+  const cache = useQueryClient();
+  useEffect(() => { if (open && uid) clearNotifications(cache, uid); }, [open, uid, cache]);
+}
 
 /** My notifications, kept fresh by one live subscription filtered to my own rows. */
 export function useNotifications(uid?: string, live = false) {
@@ -16,16 +34,22 @@ export function useNotifications(uid?: string, live = false) {
     queryFn: async (): Promise<Note[]> => {
       const { data, error } = await supabase.from("notifications").select("id,title,body,is_read,created_at,category,actor_id,payload").order("created_at", { ascending: false }).limit(30);
       if (error) throw error;
-      return data ?? [];
+      return applyReadThrough(data ?? [], uid ? cache.getQueryData<string>(readThroughKey(uid)) : undefined);
     },
   });
   useEffect(() => {
     if (!uid || !live) return;
     const ch = supabase.channel(`notifications-${uid}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, payload => {
-        const row = payload.new as Note;
+        const raw = payload.new as Note;
+        const row = applyReadThrough([raw], cache.getQueryData<string>(readThroughKey(uid)))[0];
+        if (!row) return;
         cache.setQueryData<Note[]>(notificationsKey(uid), prev => (prev?.some(n => n.id === row.id) ? prev : [row, ...(prev ?? [])]));
         toast(row.title, row.body ? { description: row.body } : undefined);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, payload => {
+        const row = payload.new as Note;
+        cache.setQueryData<Note[]>(notificationsKey(uid), prev => applyReadThrough((prev ?? []).map(n => n.id === row.id ? row : n), cache.getQueryData<string>(readThroughKey(uid))));
       })
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
@@ -40,13 +64,8 @@ export function LiveNotifications({ uid }: { uid?: string | undefined }) {
 }
 
 export function NotificationsSheet({ open, onClose, uid, onSignIn }: { open: boolean; onClose: () => void; uid?: string | undefined; onSignIn: () => void }) {
-  const cache = useQueryClient();
   const notes = useNotifications(uid);
-  useEffect(() => {
-    if (!open || !uid || !notes.data?.some(n => !n.is_read)) return;
-    cache.setQueryData<Note[]>(notificationsKey(uid), prev => prev?.map(n => ({ ...n, is_read: true })));
-    void supabase.from("notifications").update({ is_read: true }).eq("user_id", uid).eq("is_read", false);
-  }, [open, uid, notes.data, cache]);
+  useClearNotifications(uid, open);
   return (
     <Sheet open={open} onOpenChange={o => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full max-w-sm">

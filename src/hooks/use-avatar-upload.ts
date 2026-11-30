@@ -16,7 +16,7 @@ export function useAvatarUpload() {
     const patch = (url: string | null) => cache.setQueriesData({}, prev => patchAvatar(prev, uid, profile.username, url));
     setUploading(true);
     // Prevent an old in-flight response replacing the new local picture.
-    await cache.cancelQueries({ predicate: q => ["my-profile", "public-profile", "reel-feed", "direct-chats", "global-search", "vibe-list", "notification-actors", "share-friends"].includes(String(q.queryKey[0])) });
+    void cache.cancelQueries({ predicate: q => ["my-profile", "public-profile", "reel-feed", "direct-chats", "global-search", "vibe-list", "notification-actors", "share-friends"].includes(String(q.queryKey[0])) });
     patch(preview);
     try { const url = await uploadAvatar(uid, file); patch(url); return url; }
     catch (error) { patch(before); throw error; }
